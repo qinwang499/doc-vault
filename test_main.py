@@ -26,3 +26,19 @@ def test_get_doc_returns_id():
 def test_get_doc_rejects_non_int():
     resp = client.get("/documents/abc")
     assert resp.status_code == 422
+
+def test_list_documents_uses_default_limit():
+    resp = client.get("/documents")
+    assert resp.status_code == 200
+    assert len(resp.json()) == 3
+
+
+def test_list_documents_respects_limit():
+    resp = client.get("/documents?limit=1")
+    assert resp.status_code == 200
+    assert len(resp.json()) == 1
+
+
+def test_list_documents_rejects_non_int_limit():
+    resp = client.get("/documents?limit=abc")
+    assert resp.status_code == 422
