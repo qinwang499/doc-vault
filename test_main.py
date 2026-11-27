@@ -42,3 +42,18 @@ def test_list_documents_respects_limit():
 def test_list_documents_rejects_non_int_limit():
     resp = client.get("/documents?limit=abc")
     assert resp.status_code == 422
+
+def test_create_doc_success():
+    resp = client.post(
+        "/documents",
+        json={"title": "我的笔记", "url": "https://example.com"},
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"title": "我的笔记", "url": "https://example.com"}
+
+
+def test_create_doc_missing_title():
+    resp = client.post("/documents", json={"url": "https://example.com"})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "missing"
+    assert resp.json()["detail"][0]["loc"] == ["body", "title"]

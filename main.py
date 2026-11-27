@@ -1,6 +1,8 @@
 """doc-vault 第一个接口（2026-11-24）"""
 
 from fastapi import FastAPI
+from models import DocIn
+
 
 app = FastAPI(title="doc-vault")
 
@@ -24,3 +26,7 @@ def list_docs(limit: int = 3):
         {"id": 5, "title": "部署上线"},
     ]
     return fake[:limit]
+
+@app.post("/documents")
+def create_doc(doc: DocIn):
+    return doc
