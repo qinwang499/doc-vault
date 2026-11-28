@@ -1,10 +1,12 @@
-"""doc-vault 第一个接口（2026-11-24）"""
+"""doc-vault 接口"""
 
 from fastapi import FastAPI
+
 from models import DocIn
 
-
 app = FastAPI(title="doc-vault")
+
+docs = []
 
 
 @app.get("/")
@@ -14,19 +16,20 @@ def read_root():
 
 @app.get("/documents/{doc_id}")
 def get_doc(doc_id: int):
-    return {"id": doc_id}
+    for d in docs:
+        if d["id"] == doc_id:
+            return d
+    return {"detail": "没有这一篇"}
+
 
 @app.get("/documents")
 def list_docs(limit: int = 3):
-    fake = [
-        {"id": 1, "title": "FastAPI 入门"},
-        {"id": 2, "title": "Pydantic 校验"},
-        {"id": 3, "title": "SQLite 入门"},
-        {"id": 4, "title": "JWT 鉴权"},
-        {"id": 5, "title": "部署上线"},
-    ]
-    return fake[:limit]
+    return docs[:limit]
+
 
 @app.post("/documents")
 def create_doc(doc: DocIn):
-    return doc
+    new_id = max([d["id"] for d in docs], default=0) + 1
+    new = {"id": new_id, "title": doc.title, "url": doc.url}
+    docs.append(new)
+    return new

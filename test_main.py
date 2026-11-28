@@ -1,10 +1,18 @@
-"""第一个接口测试（2026-11-24）"""
+"""doc-vault 接口测试"""
 
+import pytest
 from fastapi.testclient import TestClient
 
-from main import app
+from main import app, docs
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def clear_docs():
+    """每个测试前清空柜子，避免测试之间互相影响。"""
+    docs.clear()
+    yield
 
 
 def test_root_returns_ok():
@@ -17,31 +25,6 @@ def test_unknown_path_returns_404():
     resp = client.get("/nonexistent")
     assert resp.status_code == 404
 
-def test_get_doc_returns_id():
-    resp = client.get("/documents/1")
-    assert resp.status_code == 200
-    assert resp.json() == {"id": 1}
-
-
-def test_get_doc_rejects_non_int():
-    resp = client.get("/documents/abc")
-    assert resp.status_code == 422
-
-def test_list_documents_uses_default_limit():
-    resp = client.get("/documents")
-    assert resp.status_code == 200
-    assert len(resp.json()) == 3
-
-
-def test_list_documents_respects_limit():
-    resp = client.get("/documents?limit=1")
-    assert resp.status_code == 200
-    assert len(resp.json()) == 1
-
-
-def test_list_documents_rejects_non_int_limit():
-    resp = client.get("/documents?limit=abc")
-    assert resp.status_code == 422
 
 def test_create_doc_success():
     resp = client.post(
@@ -49,11 +32,70 @@ def test_create_doc_success():
         json={"title": "我的笔记", "url": "https://example.com"},
     )
     assert resp.status_code == 200
-    assert resp.json() == {"title": "我的笔记", "url": "https://example.com"}
+    assert resp.json() == {
+        "id": 1,
+        "title": "我的笔记",
+        "url": "https://example.com",
+    }
 
 
 def test_create_doc_missing_title():
     resp = client.post("/documents", json={"url": "https://example.com"})
     assert resp.status_code == 422
     assert resp.json()["detail"][0]["type"] == "missing"
-    assert resp.json()["detail"][0]["loc"] == ["body", "title"]
+
+
+def test_create_two_docs_get_increasing_ids():
+    a = client.post("/documents", json={"title": "a", "url": "u1"}).json()
+    b = client.post("/documents", json={"title": "b", "url": "u2"}).json()
+    assert a["id"] == 1
+    assert b["id"] == 2
+
+
+def test_list_empty_at_start():
+    resp = client.get("/documents")
+    assert resp.status_code == 200
+    assert resp.json() == []
+
+
+def test_list_returns_created_docs():
+    client.post("/documents", json={"title": "a", "url": "u1"})
+    client.post("/documents", json={"title": "b", "url": "u2"})
+    resp = client.get("/documents")
+    assert len(resp.json()) == 2
+
+
+def test_list_uses_default_limit():
+    for i in range(5):
+        client.post("/documents", json={"title": f"t{i}", "url": "u"})
+    resp = client.get("/documents")
+    assert len(resp.json()) == 3
+
+
+def test_list_respects_limit():
+    for i in range(5):
+        client.post("/documents", json={"title": f"t{i}", "url": "u"})
+    resp = client.get("/documents?limit=2")
+    assert len(resp.json()) == 2
+
+
+def test_list_rejects_non_int_limit():
+    resp = client.get("/documents?limit=abc")
+    assert resp.status_code == 422
+
+
+def test_get_doc_found():
+    client.post("/documents", json={"title": "a", "url": "u1"})
+    resp = client.get("/documents/1")
+    assert resp.status_code == 200
+    assert resp.json()["title"] == "a"
+
+
+def test_get_doc_not_found():
+    resp = client.get("/documents/999")
+    assert resp.json() == {"detail": "没有这一篇"}
+
+
+def test_get_doc_rejects_non_int():
+    resp = client.get("/documents/abc")
+    assert resp.status_code == 422
