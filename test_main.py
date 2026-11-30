@@ -93,9 +93,22 @@ def test_get_doc_found():
 
 def test_get_doc_not_found():
     resp = client.get("/documents/999")
+    assert resp.status_code == 404
     assert resp.json() == {"detail": "没有这一篇"}
 
 
 def test_get_doc_rejects_non_int():
     resp = client.get("/documents/abc")
     assert resp.status_code == 422
+
+def test_delete_doc_success():
+    client.post("/documents", json={"title": "a", "url": "u1"})
+    resp = client.delete("/documents/1")
+    assert resp.status_code == 200
+    assert resp.json() == {"deleted": 1}
+    assert client.get("/documents").json() == []
+
+
+def test_delete_doc_not_found():
+    resp = client.delete("/documents/999")
+    assert resp.status_code == 404

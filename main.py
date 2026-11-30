@@ -1,6 +1,6 @@
 """doc-vault 接口"""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 from models import DocIn
 
@@ -19,7 +19,7 @@ def get_doc(doc_id: int):
     for d in docs:
         if d["id"] == doc_id:
             return d
-    return {"detail": "没有这一篇"}
+    raise HTTPException(status_code=404, detail="没有这一篇")
 
 
 @app.get("/documents")
@@ -33,3 +33,12 @@ def create_doc(doc: DocIn):
     new = {"id": new_id, "title": doc.title, "url": doc.url}
     docs.append(new)
     return new
+
+
+@app.delete("/documents/{doc_id}")
+def delete_doc(doc_id: int):
+    for d in docs:
+        if d["id"] == doc_id:
+            docs.remove(d)
+            return {"deleted": doc_id}
+    raise HTTPException(status_code=404, detail="没有这一篇")
