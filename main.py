@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI, HTTPException
 
-from models import DocIn
+from models import DocIn,DocPatch
 
 app = FastAPI(title="doc-vault")
 
@@ -41,4 +41,15 @@ def delete_doc(doc_id: int):
         if d["id"] == doc_id:
             docs.remove(d)
             return {"deleted": doc_id}
+    raise HTTPException(status_code=404, detail="没有这一篇")
+
+@app.patch("/documents/{doc_id}")
+def update_doc(doc_id: int, patch: DocPatch):
+    for d in docs:
+        if d["id"] == doc_id:
+            if patch.title is not None:
+                d["title"] = patch.title
+            if patch.url is not None:
+                d["url"] = patch.url
+            return d
     raise HTTPException(status_code=404, detail="没有这一篇")

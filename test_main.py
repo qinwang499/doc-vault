@@ -112,3 +112,20 @@ def test_delete_doc_success():
 def test_delete_doc_not_found():
     resp = client.delete("/documents/999")
     assert resp.status_code == 404
+
+def test_update_title_only():
+    client.post("/documents", json={"title": "旧", "url": "u1"})
+    resp = client.patch("/documents/1", json={"title": "新"})
+    assert resp.status_code == 200
+    assert resp.json() == {"id": 1, "title": "新", "url": "u1"}
+
+
+def test_update_url_only():
+    client.post("/documents", json={"title": "t", "url": "旧网址"})
+    resp = client.patch("/documents/1", json={"url": "新网址"})
+    assert resp.json() == {"id": 1, "title": "t", "url": "新网址"}
+
+
+def test_update_not_found():
+    resp = client.patch("/documents/999", json={"title": "x"})
+    assert resp.status_code == 404
