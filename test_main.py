@@ -129,3 +129,17 @@ def test_update_url_only():
 def test_update_not_found():
     resp = client.patch("/documents/999", json={"title": "x"})
     assert resp.status_code == 404
+
+def test_create_doc_empty_title():
+    resp = client.post("/documents", json={"title": "", "url": "u1"})
+    assert resp.status_code == 422
+
+
+def test_create_doc_title_too_long():
+    resp = client.post("/documents", json={"title": "x" * 101, "url": "u1"})
+    assert resp.status_code == 422
+
+
+def test_create_doc_title_100_ok():
+    resp = client.post("/documents", json={"title": "x" * 100, "url": "u1"})
+    assert resp.status_code == 200

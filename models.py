@@ -1,12 +1,13 @@
-"""数据模板（2026-11-27）"""
+"""数据模板"""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DocIn(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=100)
     url: str
 
+
 class DocPatch(BaseModel):
-    title: str | None = None
-    url: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+    url: str | None = None 
