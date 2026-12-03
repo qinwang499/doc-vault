@@ -7,6 +7,9 @@ from main import app, docs
 
 client = TestClient(app)
 
+U1 = "https://a.com/1"
+U2 = "https://b.com/2"
+
 
 @pytest.fixture(autouse=True)
 def clear_docs():
@@ -29,25 +32,60 @@ def test_unknown_path_returns_404():
 def test_create_doc_success():
     resp = client.post(
         "/documents",
-        json={"title": "我的笔记", "url": "https://example.com"},
+        json={"title": "我的笔记", "url": "https://example.com/a"},
     )
     assert resp.status_code == 200
     assert resp.json() == {
         "id": 1,
         "title": "我的笔记",
-        "url": "https://example.com",
+        "url": "https://example.com/a",
     }
 
 
 def test_create_doc_missing_title():
-    resp = client.post("/documents", json={"url": "https://example.com"})
+    resp = client.post("/documents", json={"url": U1})
     assert resp.status_code == 422
     assert resp.json()["detail"][0]["type"] == "missing"
 
 
+def test_create_doc_empty_title():
+    resp = client.post("/documents", json={"title": "", "url": U1})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "string_too_short"
+
+
+def test_create_doc_title_too_long():
+    resp = client.post("/documents", json={"title": "x" * 101, "url": U1})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "string_too_long"
+
+
+def test_create_doc_title_100_ok():
+    resp = client.post("/documents", json={"title": "x" * 100, "url": U1})
+    assert resp.status_code == 200
+
+
+def test_create_doc_rejects_bad_url():
+    resp = client.post("/documents", json={"title": "标题", "url": "abc"})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "url_parsing"
+
+
+def test_create_doc_rejects_ftp_url():
+    resp = client.post("/documents", json={"title": "标题", "url": "ftp://a.com/x"})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "url_scheme"
+
+
+def test_create_doc_adds_trailing_slash():
+    resp = client.post("/documents", json={"title": "标题", "url": "https://a.com"})
+    assert resp.status_code == 200
+    assert resp.json()["url"] == "https://a.com/"
+
+
 def test_create_two_docs_get_increasing_ids():
-    a = client.post("/documents", json={"title": "a", "url": "u1"}).json()
-    b = client.post("/documents", json={"title": "b", "url": "u2"}).json()
+    a = client.post("/documents", json={"title": "a", "url": U1}).json()
+    b = client.post("/documents", json={"title": "b", "url": U2}).json()
     assert a["id"] == 1
     assert b["id"] == 2
 
@@ -59,22 +97,22 @@ def test_list_empty_at_start():
 
 
 def test_list_returns_created_docs():
-    client.post("/documents", json={"title": "a", "url": "u1"})
-    client.post("/documents", json={"title": "b", "url": "u2"})
+    client.post("/documents", json={"title": "a", "url": U1})
+    client.post("/documents", json={"title": "b", "url": U2})
     resp = client.get("/documents")
     assert len(resp.json()) == 2
 
 
 def test_list_uses_default_limit():
     for i in range(5):
-        client.post("/documents", json={"title": f"t{i}", "url": "u"})
+        client.post("/documents", json={"title": f"t{i}", "url": U1})
     resp = client.get("/documents")
     assert len(resp.json()) == 3
 
 
 def test_list_respects_limit():
     for i in range(5):
-        client.post("/documents", json={"title": f"t{i}", "url": "u"})
+        client.post("/documents", json={"title": f"t{i}", "url": U1})
     resp = client.get("/documents?limit=2")
     assert len(resp.json()) == 2
 
@@ -85,7 +123,7 @@ def test_list_rejects_non_int_limit():
 
 
 def test_get_doc_found():
-    client.post("/documents", json={"title": "a", "url": "u1"})
+    client.post("/documents", json={"title": "a", "url": U1})
     resp = client.get("/documents/1")
     assert resp.status_code == 200
     assert resp.json()["title"] == "a"
@@ -101,8 +139,9 @@ def test_get_doc_rejects_non_int():
     resp = client.get("/documents/abc")
     assert resp.status_code == 422
 
+
 def test_delete_doc_success():
-    client.post("/documents", json={"title": "a", "url": "u1"})
+    client.post("/documents", json={"title": "a", "url": U1})
     resp = client.delete("/documents/1")
     assert resp.status_code == 200
     assert resp.json() == {"deleted": 1}
@@ -113,33 +152,20 @@ def test_delete_doc_not_found():
     resp = client.delete("/documents/999")
     assert resp.status_code == 404
 
+
 def test_update_title_only():
-    client.post("/documents", json={"title": "旧", "url": "u1"})
+    client.post("/documents", json={"title": "旧", "url": U1})
     resp = client.patch("/documents/1", json={"title": "新"})
     assert resp.status_code == 200
-    assert resp.json() == {"id": 1, "title": "新", "url": "u1"}
+    assert resp.json() == {"id": 1, "title": "新", "url": U1}
 
 
 def test_update_url_only():
-    client.post("/documents", json={"title": "t", "url": "旧网址"})
-    resp = client.patch("/documents/1", json={"url": "新网址"})
-    assert resp.json() == {"id": 1, "title": "t", "url": "新网址"}
+    client.post("/documents", json={"title": "t", "url": U1})
+    resp = client.patch("/documents/1", json={"url": "https://new.com/y"})
+    assert resp.json() == {"id": 1, "title": "t", "url": "https://new.com/y"}
 
 
 def test_update_not_found():
     resp = client.patch("/documents/999", json={"title": "x"})
     assert resp.status_code == 404
-
-def test_create_doc_empty_title():
-    resp = client.post("/documents", json={"title": "", "url": "u1"})
-    assert resp.status_code == 422
-
-
-def test_create_doc_title_too_long():
-    resp = client.post("/documents", json={"title": "x" * 101, "url": "u1"})
-    assert resp.status_code == 422
-
-
-def test_create_doc_title_100_ok():
-    resp = client.post("/documents", json={"title": "x" * 100, "url": "u1"})
-    assert resp.status_code == 200

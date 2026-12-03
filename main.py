@@ -30,7 +30,7 @@ def list_docs(limit: int = 3):
 @app.post("/documents")
 def create_doc(doc: DocIn):
     new_id = max([d["id"] for d in docs], default=0) + 1
-    new = {"id": new_id, "title": doc.title, "url": doc.url}
+    new = {"id": new_id, "title": doc.title, "url": str(doc.url)}
     docs.append(new)
     return new
 
@@ -50,6 +50,6 @@ def update_doc(doc_id: int, patch: DocPatch):
             if patch.title is not None:
                 d["title"] = patch.title
             if patch.url is not None:
-                d["url"] = patch.url
+                d["url"] = str(patch.url)
             return d
     raise HTTPException(status_code=404, detail="没有这一篇")
