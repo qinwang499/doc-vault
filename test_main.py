@@ -169,3 +169,30 @@ def test_update_url_only():
 def test_update_not_found():
     resp = client.patch("/documents/999", json={"title": "x"})
     assert resp.status_code == 404
+
+def test_list_rejects_limit_over_100():
+    resp = client.get("/documents?limit=101")
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "less_than_equal"
+
+
+def test_list_limit_100_ok():
+    resp = client.get("/documents?limit=100")
+    assert resp.status_code == 200
+
+
+def test_list_rejects_zero_limit():
+    resp = client.get("/documents?limit=0")
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "greater_than_equal"
+
+
+def test_get_doc_rejects_zero_id():
+    resp = client.get("/documents/0")
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "greater_than_equal"
+
+
+def test_delete_doc_rejects_zero_id():
+    resp = client.delete("/documents/0")
+    assert resp.status_code == 422

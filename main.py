@@ -1,8 +1,10 @@
 """doc-vault 接口"""
 
-from fastapi import FastAPI, HTTPException
+from typing import Annotated
 
-from models import DocIn,DocPatch
+from fastapi import FastAPI, HTTPException, Path, Query
+
+from models import DocIn, DocPatch
 
 app = FastAPI(title="doc-vault")
 
@@ -15,7 +17,7 @@ def read_root():
 
 
 @app.get("/documents/{doc_id}")
-def get_doc(doc_id: int):
+def get_doc(doc_id: Annotated[int, Path(ge=1)]):
     for d in docs:
         if d["id"] == doc_id:
             return d
@@ -23,7 +25,7 @@ def get_doc(doc_id: int):
 
 
 @app.get("/documents")
-def list_docs(limit: int = 3):
+def list_docs(limit: Annotated[int, Query(ge=1, le=100)] = 3):
     return docs[:limit]
 
 
@@ -35,16 +37,8 @@ def create_doc(doc: DocIn):
     return new
 
 
-@app.delete("/documents/{doc_id}")
-def delete_doc(doc_id: int):
-    for d in docs:
-        if d["id"] == doc_id:
-            docs.remove(d)
-            return {"deleted": doc_id}
-    raise HTTPException(status_code=404, detail="没有这一篇")
-
 @app.patch("/documents/{doc_id}")
-def update_doc(doc_id: int, patch: DocPatch):
+def update_doc(doc_id: Annotated[int, Path(ge=1)], patch: DocPatch):
     for d in docs:
         if d["id"] == doc_id:
             if patch.title is not None:
@@ -52,4 +46,13 @@ def update_doc(doc_id: int, patch: DocPatch):
             if patch.url is not None:
                 d["url"] = str(patch.url)
             return d
+    raise HTTPException(status_code=404, detail="没有这一篇")
+
+
+@app.delete("/documents/{doc_id}")
+def delete_doc(doc_id: Annotated[int, Path(ge=1)]):
+    for d in docs:
+        if d["id"] == doc_id:
+            docs.remove(d)
+            return {"deleted": doc_id}
     raise HTTPException(status_code=404, detail="没有这一篇")
