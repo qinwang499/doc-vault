@@ -2,13 +2,55 @@
 
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Path, Query
+from fastapi import FastAPI, HTTPException, Path, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from models import DocIn, DocOut, DocPatch
 
 app = FastAPI(title="doc-vault")
 
 docs = []
+
+FIELD_NAMES = {
+    "title": "标题",
+    "url": "网址",
+    "limit": "条数",
+    "doc_id": "文档编号",
+}
+
+REASONS = {
+    "json_invalid": "JSON 格式不正确",
+    "missing": "缺少必填项",
+    "string_too_short": "太短了",
+    "string_too_long": "太长了",
+    "url_parsing": "不是合法的网址",
+    "url_scheme": "只支持 http 或 https",
+    "int_parsing": "必须是整数",
+    "greater_than_equal": "数值太小",
+    "less_than_equal": "数值太大",
+}
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_handler(request: Request, exc: RequestValidationError):
+    problems = []
+    for e in exc.errors():
+        last = e["loc"][-1]
+        if isinstance(last, int):
+            field = "请求体"
+        else:
+            field = FIELD_NAMES.get(last, last)
+        problems.append(
+            {
+                "field": field,
+                "reason": REASONS.get(e["type"], "不符合要求"),
+            }
+        )
+    return JSONResponse(
+        status_code=422,
+        content={"detail": exc.errors(), "problems": problems},
+    )
 
 
 @app.get("/")

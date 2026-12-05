@@ -213,3 +213,29 @@ def test_get_doc_hides_internal_note():
     client.post("/documents", json={"title": "t", "url": U1})
     resp = client.get("/documents/1")
     assert "internal_note" not in resp.json()
+
+
+def test_problems_missing_title_chinese():
+    resp = client.post("/documents", json={"url": U1})
+    assert resp.status_code == 422
+    assert resp.json()["problems"][0] == {"field": "标题", "reason": "缺少必填项"}
+
+
+def test_problems_bad_url_chinese():
+    resp = client.post("/documents", json={"title": "t", "url": "abc"})
+    assert resp.json()["problems"][0]["reason"] == "不是合法的网址"
+
+
+def test_problems_keeps_raw_detail():
+    resp = client.post("/documents", json={"title": "", "url": U1})
+    assert resp.json()["detail"][0]["type"] == "string_too_short"
+
+
+def test_problems_broken_json():
+    resp = client.post(
+        "/documents",
+        content='{"title": "x",}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["problems"][0] == {"field": "请求体", "reason": "JSON 格式不正确"}
