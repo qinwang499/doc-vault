@@ -34,7 +34,7 @@ def test_create_doc_success():
         "/documents",
         json={"title": "我的笔记", "url": "https://example.com/a"},
     )
-    assert resp.status_code == 200
+    assert resp.status_code == 201
     assert resp.json() == {
         "id": 1,
         "title": "我的笔记",
@@ -62,7 +62,7 @@ def test_create_doc_title_too_long():
 
 def test_create_doc_title_100_ok():
     resp = client.post("/documents", json={"title": "x" * 100, "url": U1})
-    assert resp.status_code == 200
+    assert resp.status_code == 201
 
 
 def test_create_doc_rejects_bad_url():
@@ -79,7 +79,7 @@ def test_create_doc_rejects_ftp_url():
 
 def test_create_doc_adds_trailing_slash():
     resp = client.post("/documents", json={"title": "标题", "url": "https://a.com"})
-    assert resp.status_code == 200
+    assert resp.status_code == 201
     assert resp.json()["url"] == "https://a.com/"
 
 
@@ -196,3 +196,20 @@ def test_get_doc_rejects_zero_id():
 def test_delete_doc_rejects_zero_id():
     resp = client.delete("/documents/0")
     assert resp.status_code == 422
+
+def test_create_doc_hides_internal_note():
+    resp = client.post("/documents", json={"title": "t", "url": U1})
+    assert resp.status_code == 201
+    assert "internal_note" not in resp.json()
+
+
+def test_list_hides_internal_note():
+    client.post("/documents", json={"title": "t", "url": U1})
+    resp = client.get("/documents")
+    assert "internal_note" not in resp.json()[0]
+
+
+def test_get_doc_hides_internal_note():
+    client.post("/documents", json={"title": "t", "url": U1})
+    resp = client.get("/documents/1")
+    assert "internal_note" not in resp.json()
