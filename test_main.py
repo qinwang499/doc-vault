@@ -2,19 +2,38 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
-from main import app, docs
+from db import Base, get_db
+from main import app
 
 client = TestClient(app)
 
 U1 = "https://a.com/1"
 U2 = "https://b.com/2"
 
+test_engine = create_engine(
+    "sqlite://",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
+
+
+def override_get_db():
+    with Session(test_engine) as session:
+        yield session
+
+
+app.dependency_overrides[get_db] = override_get_db
+
 
 @pytest.fixture(autouse=True)
-def clear_docs():
-    """每个测试前清空柜子，避免测试之间互相影响。"""
-    docs.clear()
+def fresh_db():
+    """每个测试前重建表，保证 id 从 1 开始、数据互不影响。"""
+    Base.metadata.drop_all(test_engine)
+    Base.metadata.create_all(test_engine)
     yield
 
 
@@ -122,6 +141,23 @@ def test_list_rejects_non_int_limit():
     assert resp.status_code == 422
 
 
+def test_list_rejects_limit_over_100():
+    resp = client.get("/documents?limit=101")
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "less_than_equal"
+
+
+def test_list_limit_100_ok():
+    resp = client.get("/documents?limit=100")
+    assert resp.status_code == 200
+
+
+def test_list_rejects_zero_limit():
+    resp = client.get("/documents?limit=0")
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "greater_than_equal"
+
+
 def test_get_doc_found():
     client.post("/documents", json={"title": "a", "url": U1})
     resp = client.get("/documents/1")
@@ -140,6 +176,12 @@ def test_get_doc_rejects_non_int():
     assert resp.status_code == 422
 
 
+def test_get_doc_rejects_zero_id():
+    resp = client.get("/documents/0")
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "greater_than_equal"
+
+
 def test_delete_doc_success():
     client.post("/documents", json={"title": "a", "url": U1})
     resp = client.delete("/documents/1")
@@ -151,6 +193,11 @@ def test_delete_doc_success():
 def test_delete_doc_not_found():
     resp = client.delete("/documents/999")
     assert resp.status_code == 404
+
+
+def test_delete_doc_rejects_zero_id():
+    resp = client.delete("/documents/0")
+    assert resp.status_code == 422
 
 
 def test_update_title_only():
@@ -170,32 +217,6 @@ def test_update_not_found():
     resp = client.patch("/documents/999", json={"title": "x"})
     assert resp.status_code == 404
 
-def test_list_rejects_limit_over_100():
-    resp = client.get("/documents?limit=101")
-    assert resp.status_code == 422
-    assert resp.json()["detail"][0]["type"] == "less_than_equal"
-
-
-def test_list_limit_100_ok():
-    resp = client.get("/documents?limit=100")
-    assert resp.status_code == 200
-
-
-def test_list_rejects_zero_limit():
-    resp = client.get("/documents?limit=0")
-    assert resp.status_code == 422
-    assert resp.json()["detail"][0]["type"] == "greater_than_equal"
-
-
-def test_get_doc_rejects_zero_id():
-    resp = client.get("/documents/0")
-    assert resp.status_code == 422
-    assert resp.json()["detail"][0]["type"] == "greater_than_equal"
-
-
-def test_delete_doc_rejects_zero_id():
-    resp = client.delete("/documents/0")
-    assert resp.status_code == 422
 
 def test_create_doc_hides_internal_note():
     resp = client.post("/documents", json={"title": "t", "url": U1})

@@ -2,15 +2,16 @@
 
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Path, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from db import Doc, get_db
 from models import DocIn, DocOut, DocPatch
 
 app = FastAPI(title="doc-vault")
-
-docs = []
 
 FIELD_NAMES = {
     "title": "标题",
@@ -59,47 +60,62 @@ def read_root():
 
 
 @app.get("/documents/{doc_id}", response_model=DocOut)
-def get_doc(doc_id: Annotated[int, Path(ge=1)]):
-    for d in docs:
-        if d["id"] == doc_id:
-            return d
-    raise HTTPException(status_code=404, detail="没有这一篇")
+def get_doc(
+    doc_id: Annotated[int, Path(ge=1)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    doc = db.get(Doc, doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="没有这一篇")
+    return doc
 
 
 @app.get("/documents", response_model=list[DocOut])
-def list_docs(limit: Annotated[int, Query(ge=1, le=100)] = 3):
-    return docs[:limit]
+def list_docs(
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 3,
+):
+    return db.scalars(select(Doc).limit(limit)).all()
 
 
 @app.post("/documents", response_model=DocOut, status_code=201)
-def create_doc(doc: DocIn):
-    new_id = max([d["id"] for d in docs], default=0) + 1
-    new = {
-        "id": new_id,
-        "title": doc.title,
-        "url": str(doc.url),
-        "internal_note": "这行不该出现在返回里",
-    }
-    docs.append(new)
+def create_doc(
+    doc: DocIn,
+    db: Annotated[Session, Depends(get_db)],
+):
+    new = Doc(title=doc.title, url=str(doc.url))
+    db.add(new)
+    db.commit()
+    db.refresh(new)
     return new
 
 
 @app.patch("/documents/{doc_id}", response_model=DocOut)
-def update_doc(doc_id: Annotated[int, Path(ge=1)], patch: DocPatch):
-    for d in docs:
-        if d["id"] == doc_id:
-            if patch.title is not None:
-                d["title"] = patch.title
-            if patch.url is not None:
-                d["url"] = str(patch.url)
-            return d
-    raise HTTPException(status_code=404, detail="没有这一篇")
+def update_doc(
+    doc_id: Annotated[int, Path(ge=1)],
+    patch: DocPatch,
+    db: Annotated[Session, Depends(get_db)],
+):
+    doc = db.get(Doc, doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="没有这一篇")
+    if patch.title is not None:
+        doc.title = patch.title
+    if patch.url is not None:
+        doc.url = str(patch.url)
+    db.commit()
+    db.refresh(doc)
+    return doc
 
 
 @app.delete("/documents/{doc_id}")
-def delete_doc(doc_id: Annotated[int, Path(ge=1)]):
-    for d in docs:
-        if d["id"] == doc_id:
-            docs.remove(d)
-            return {"deleted": doc_id}
-    raise HTTPException(status_code=404, detail="没有这一篇")
+def delete_doc(
+    doc_id: Annotated[int, Path(ge=1)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    doc = db.get(Doc, doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="没有这一篇")
+    db.delete(doc)
+    db.commit()
+    return {"deleted": doc_id}
