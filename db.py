@@ -21,6 +21,13 @@ class Doc(Base):
     url: Mapped[str]
 
 
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(unique=True)
+    password_hash: Mapped[str]
+
+
 def get_db() -> Generator[Session, None, None]:
     """每次请求给一个数据库会话，用完自动关。"""
     with Session(engine) as session:

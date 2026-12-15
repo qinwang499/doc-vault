@@ -2,12 +2,13 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from db import Base, get_db
+from db import Base, User, get_db
 from main import app
+
 
 client = TestClient(app)
 
@@ -260,3 +261,37 @@ def test_problems_broken_json():
     )
     assert resp.status_code == 422
     assert resp.json()["problems"][0] == {"field": "请求体", "reason": "JSON 格式不正确"}
+
+
+def test_register_success():
+    resp = client.post("/register", json={"username": "xiaokuang", "password": "mypass123"})
+    assert resp.status_code == 201
+    assert resp.json() == {"id": 1, "username": "xiaokuang"}
+
+
+def test_register_hides_password_hash():
+    resp = client.post("/register", json={"username": "xiaokuang", "password": "mypass123"})
+    assert "password_hash" not in resp.json()
+    assert "password" not in resp.json()
+
+
+def test_register_duplicate_username():
+    client.post("/register", json={"username": "xiaokuang", "password": "mypass123"})
+    resp = client.post("/register", json={"username": "xiaokuang", "password": "other123"})
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "用户名已被占用"
+
+
+def test_register_short_password():
+    resp = client.post("/register", json={"username": "someone", "password": "123"})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "string_too_short"
+
+
+def test_register_stores_hash_not_plaintext():
+    client.post("/register", json={"username": "xiaokuang", "password": "mypass123"})
+    with Session(test_engine) as s:
+        u = s.scalars(select(User).where(User.username == "xiaokuang")).first()
+    assert u is not None
+    assert u.password_hash != "mypass123"
+    assert u.password_hash.startswith("$2b$")

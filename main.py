@@ -8,8 +8,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from db import Doc, get_db
-from models import DocIn, DocOut, DocPatch
+from db import Doc, User, get_db
+from models import DocIn, DocOut, DocPatch, UserIn, UserOut
+from security import hash_password
 
 app = FastAPI(title="doc-vault")
 
@@ -18,6 +19,8 @@ FIELD_NAMES = {
     "url": "网址",
     "limit": "条数",
     "doc_id": "文档编号",
+    "username": "用户名",
+    "password": "密码",
 }
 
 REASONS = {
@@ -119,3 +122,22 @@ def delete_doc(
     db.delete(doc)
     db.commit()
     return {"deleted": doc_id}
+
+
+@app.post("/register", response_model=UserOut, status_code=201)
+def register(
+    user: UserIn,
+    db: Annotated[Session, Depends(get_db)],
+):
+    exists = db.scalars(select(User).where(User.username == user.username)).first()
+    if exists is not None:
+        raise HTTPException(status_code=400, detail="用户名已被占用")
+
+    new = User(
+        username=user.username,
+        password_hash=hash_password(user.password),
+    )
+    db.add(new)
+    db.commit()
+    db.refresh(new)
+    return new
