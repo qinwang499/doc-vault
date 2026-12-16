@@ -295,3 +295,24 @@ def test_register_stores_hash_not_plaintext():
     assert u is not None
     assert u.password_hash != "mypass123"
     assert u.password_hash.startswith("$2b$")
+
+
+def test_login_success():
+    client.post("/register", json={"username": "xiaokuang", "password": "mypass123"})
+    resp = client.post("/login", json={"username": "xiaokuang", "password": "mypass123"})
+    assert resp.status_code == 200
+    assert "access_token" in resp.json()
+    assert resp.json()["token_type"] == "bearer"
+
+
+def test_login_wrong_password():
+    client.post("/register", json={"username": "xiaokuang", "password": "mypass123"})
+    resp = client.post("/login", json={"username": "xiaokuang", "password": "wrongpass"})
+    assert resp.status_code == 401
+    assert resp.json()["detail"] == "用户名或密码不正确"
+
+
+def test_login_unknown_user_same_message():
+    resp = client.post("/login", json={"username": "nobody", "password": "mypass123"})
+    assert resp.status_code == 401
+    assert resp.json()["detail"] == "用户名或密码不正确"

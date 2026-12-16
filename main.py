@@ -9,8 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from db import Doc, User, get_db
-from models import DocIn, DocOut, DocPatch, UserIn, UserOut
-from security import hash_password
+from models import DocIn, DocOut, DocPatch, UserIn, UserOut, LoginIn, TokenOut
+from security import create_access_token, hash_password, verify_password
 
 app = FastAPI(title="doc-vault")
 
@@ -141,3 +141,15 @@ def register(
     db.commit()
     db.refresh(new)
     return new
+
+
+@app.post("/login", response_model=TokenOut)
+def login(
+    creds: LoginIn,
+    db: Annotated[Session, Depends(get_db)],
+):
+    user = db.scalars(select(User).where(User.username == creds.username)).first()
+    if user is None or not verify_password(creds.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="用户名或密码不正确")
+
+    return TokenOut(access_token=create_access_token(user.username))
