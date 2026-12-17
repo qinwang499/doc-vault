@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session
 
 from db import Doc, User, get_db
 from models import DocIn, DocOut, DocPatch, UserIn, UserOut, LoginIn, TokenOut
-from security import create_access_token, hash_password, verify_password
+from security import (
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 
 app = FastAPI(title="doc-vault")
 
@@ -57,6 +62,21 @@ async def validation_handler(request: Request, exc: RequestValidationError):
     )
 
 
+def get_current_user(
+    authorization: Annotated[str | None, Header()] = None,
+) -> str:
+    """从 Authorization: Bearer <token> 里取出用户名，拿不到就 401。"""
+    if authorization is None or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="请先登录")
+
+    token = authorization.removeprefix("Bearer ")
+    username = decode_access_token(token)
+    if username is None:
+        raise HTTPException(status_code=401, detail="登录已过期，请重新登录")
+
+    return username
+
+
 @app.get("/")
 def read_root():
     return {"status": "ok"}
@@ -64,6 +84,7 @@ def read_root():
 
 @app.get("/documents/{doc_id}", response_model=DocOut)
 def get_doc(
+    user: Annotated[str, Depends(get_current_user)],
     doc_id: Annotated[int, Path(ge=1)],
     db: Annotated[Session, Depends(get_db)],
 ):
@@ -75,6 +96,7 @@ def get_doc(
 
 @app.get("/documents", response_model=list[DocOut])
 def list_docs(
+    user: Annotated[str, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 3,
 ):
@@ -83,6 +105,7 @@ def list_docs(
 
 @app.post("/documents", response_model=DocOut, status_code=201)
 def create_doc(
+    user: Annotated[str, Depends(get_current_user)],
     doc: DocIn,
     db: Annotated[Session, Depends(get_db)],
 ):
@@ -95,6 +118,7 @@ def create_doc(
 
 @app.patch("/documents/{doc_id}", response_model=DocOut)
 def update_doc(
+    user: Annotated[str, Depends(get_current_user)],
     doc_id: Annotated[int, Path(ge=1)],
     patch: DocPatch,
     db: Annotated[Session, Depends(get_db)],
@@ -113,6 +137,7 @@ def update_doc(
 
 @app.delete("/documents/{doc_id}")
 def delete_doc(
+    user: Annotated[str, Depends(get_current_user)],
     doc_id: Annotated[int, Path(ge=1)],
     db: Annotated[Session, Depends(get_db)],
 ):

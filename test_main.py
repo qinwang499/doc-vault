@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from db import Base, User, get_db
 from main import app
+from security import create_access_token
 
 
 client = TestClient(app)
@@ -32,9 +33,10 @@ app.dependency_overrides[get_db] = override_get_db
 
 @pytest.fixture(autouse=True)
 def fresh_db():
-    """每个测试前重建表，保证 id 从 1 开始、数据互不影响。"""
+    """每个测试前重建表，并让所有请求自动带上有效 token。"""
     Base.metadata.drop_all(test_engine)
     Base.metadata.create_all(test_engine)
+    client.headers["Authorization"] = f"Bearer {create_access_token('testuser')}"
     yield
 
 
@@ -316,3 +318,23 @@ def test_login_unknown_user_same_message():
     resp = client.post("/login", json={"username": "nobody", "password": "mypass123"})
     assert resp.status_code == 401
     assert resp.json()["detail"] == "用户名或密码不正确"
+
+
+anon_client = TestClient(app)
+
+
+def test_documents_require_token():
+    resp = anon_client.get("/documents")
+    assert resp.status_code == 401
+    assert resp.json()["detail"] == "请先登录"
+
+
+def test_documents_reject_bad_token():
+    resp = anon_client.get("/documents", headers={"Authorization": "Bearer garbage"})
+    assert resp.status_code == 401
+    assert resp.json()["detail"] == "登录已过期，请重新登录"
+
+
+def test_create_doc_requires_token():
+    resp = anon_client.post("/documents", json={"title": "t", "url": U1})
+    assert resp.status_code == 401
