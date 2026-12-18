@@ -1,11 +1,17 @@
 """数据库连接与表定义"""
 
+import os
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
-DATABASE_URL = "sqlite:///docvault.db"
+# 本地默认用 SQLite 文件；部署时用环境变量 DATABASE_URL 指向托管数据库。
+DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///docvault.db")
+
+# 有些平台给的是 postgres://，SQLAlchemy 2.x 只认 postgresql://
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
 engine = create_engine(DATABASE_URL)
 
