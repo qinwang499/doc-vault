@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from db import Doc, User, get_db
 from models import DocIn, DocOut, DocPatch, UserIn, UserOut, LoginIn, TokenOut
 from security import (
+    DEV_SECRET_KEY,
+    SECRET_KEY,
     create_access_token,
     decode_access_token,
     hash_password,
@@ -79,7 +81,10 @@ def get_current_user(
 
 @app.get("/")
 def read_root():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "env": "prod" if SECRET_KEY != DEV_SECRET_KEY else "dev",
+    }
 
 
 @app.get("/documents/{doc_id}", response_model=DocOut)

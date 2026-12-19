@@ -43,7 +43,7 @@ def fresh_db():
 def test_root_returns_ok():
     resp = client.get("/")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    assert resp.json()["status"] == "ok"
 
 
 def test_unknown_path_returns_404():
