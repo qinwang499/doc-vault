@@ -117,6 +117,10 @@ protobuf==7.36.2
     # via
     #   googleapis-common-protos
     #   opentelemetry-proto
+psycopg==3.3.10
+    # via doc-vault
+psycopg-binary==3.3.10 ; implementation_name != 'pypy'
+    # via psycopg
 pydantic==2.14.4
     # via
     #   fastapi
@@ -181,6 +185,7 @@ typing-extensions==4.16.0
     #   opentelemetry-exporter-otlp-proto-http
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
+    #   psycopg
     #   pydantic
     #   pydantic-core
     #   pydantic-extra-types
@@ -194,6 +199,8 @@ typing-inspection==0.4.5
     #   fastapi
     #   pydantic
     #   pydantic-settings
+tzdata==2026.6 ; sys_platform == 'win32'
+    # via psycopg
 urllib3==2.8.0
     # via
     #   requests
