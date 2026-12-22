@@ -27,7 +27,7 @@
 | ORM | **SQLAlchemy 2.x** |
 | 数据库 | 本地 **SQLite**，线上 **PostgreSQL**（靠环境变量切换） |
 | 认证 | **PyJWT**（HS256）+ **passlib/bcrypt** |
-| 测试 | **pytest** + FastAPI `TestClient`（内存 SQLite，47 个测试） |
+| 测试 | **pytest** + FastAPI `TestClient`（内存 SQLite，54 个测试） |
 | 部署 | **Railway**（`Procfile` 指定启动命令） |
 
 ---
@@ -128,7 +128,7 @@ uv run pytest -q
 ```
 
 ```
-47 passed
+54 passed
 ```
 
 测试用**内存 SQLite**（`dependency_overrides` 换掉 `get_db`），每次测试前重建表，不会碰你的 `docvault.db`。
@@ -145,7 +145,7 @@ doc-vault/
 ├── models.py          Pydantic 数据模型（输入/输出/补丁）
 ├── db.py              SQLAlchemy 引擎、表定义、会话依赖
 ├── security.py        bcrypt 哈希 + JWT 签发/验证
-├── test_main.py       47 个测试
+├── test_main.py       54 个测试
 ├── Procfile           部署启动命令：uvicorn main:app --host 0.0.0.0 --port $PORT
 ├── requirements.txt   部署用依赖（pip 用）
 ├── pyproject.toml     本地依赖（uv 用）
