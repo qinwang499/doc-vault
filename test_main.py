@@ -1,5 +1,8 @@
 """doc-vault 接口测试"""
 
+from datetime import datetime, timedelta, timezone
+
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -8,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from db import Base, User, get_db
 from main import app
-from security import create_access_token
+from security import ALGORITHM, SECRET_KEY, create_access_token
 
 
 client = TestClient(app)
@@ -338,3 +341,47 @@ def test_documents_reject_bad_token():
 def test_create_doc_requires_token():
     resp = anon_client.post("/documents", json={"title": "t", "url": U1})
     assert resp.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "method,path,body",
+    [
+        ("GET", "/documents", None),
+        ("GET", "/documents/1", None),
+        ("POST", "/documents", {"title": "t", "url": U1}),
+        ("PATCH", "/documents/1", {"title": "t"}),
+        ("DELETE", "/documents/1", None),
+    ],
+)
+def test_every_doc_endpoint_needs_token(method, path, body):
+    """五个文档接口，一个都不能漏。"""
+    resp = anon_client.request(method, path, json=body)
+    assert resp.status_code == 401
+    assert resp.json()["detail"] == "请先登录"
+
+
+def test_expired_token_rejected():
+    expired = jwt.encode(
+        {"sub": "testuser", "exp": datetime.now(timezone.utc) - timedelta(minutes=1)},
+        SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+    resp = anon_client.get(
+        "/documents",
+        headers={"Authorization": f"Bearer {expired}"},
+    )
+    assert resp.status_code == 401
+    assert resp.json()["detail"] == "登录已过期，请重新登录"
+
+
+def test_register_and_login_do_not_need_token():
+    reg = anon_client.post(
+        "/register",
+        json={"username": "anonuser", "password": "mypass123"},
+    )
+    assert reg.status_code == 201
+    login = anon_client.post(
+        "/login",
+        json={"username": "anonuser", "password": "mypass123"},
+    )
+    assert login.status_code == 200
