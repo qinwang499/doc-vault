@@ -65,9 +65,10 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 
 
 def get_current_user(
+    db: Annotated[Session, Depends(get_db)],
     authorization: Annotated[str | None, Header()] = None,
-) -> str:
-    """从 Authorization: Bearer <token> 里取出用户名，拿不到就 401。"""
+) -> User:
+    """从 Authorization: Bearer <token> 找到对应用户，拿不到就 401。"""
     if authorization is None or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="请先登录")
 
@@ -76,7 +77,11 @@ def get_current_user(
     if username is None:
         raise HTTPException(status_code=401, detail="登录已过期，请重新登录")
 
-    return username
+    user = db.scalars(select(User).where(User.username == username)).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="用户不存在，请重新登录")
+
+    return user
 
 
 @app.get("/")
@@ -89,32 +94,34 @@ def read_root():
 
 @app.get("/documents/{doc_id}", response_model=DocOut)
 def get_doc(
-    user: Annotated[str, Depends(get_current_user)],
+    user: Annotated[User, Depends(get_current_user)],
     doc_id: Annotated[int, Path(ge=1)],
     db: Annotated[Session, Depends(get_db)],
 ):
     doc = db.get(Doc, doc_id)
-    if doc is None:
+    if doc is None or doc.owner_id != user.id:
         raise HTTPException(status_code=404, detail="没有这一篇")
     return doc
 
 
 @app.get("/documents", response_model=list[DocOut])
 def list_docs(
-    user: Annotated[str, Depends(get_current_user)],
+    user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 3,
 ):
-    return db.scalars(select(Doc).limit(limit)).all()
+    return db.scalars(
+        select(Doc).where(Doc.owner_id == user.id).limit(limit)
+    ).all()
 
 
 @app.post("/documents", response_model=DocOut, status_code=201)
 def create_doc(
-    user: Annotated[str, Depends(get_current_user)],
+    user: Annotated[User, Depends(get_current_user)],
     doc: DocIn,
     db: Annotated[Session, Depends(get_db)],
 ):
-    new = Doc(title=doc.title, url=str(doc.url))
+    new = Doc(title=doc.title, url=str(doc.url), owner_id=user.id)
     db.add(new)
     db.commit()
     db.refresh(new)
@@ -123,13 +130,13 @@ def create_doc(
 
 @app.patch("/documents/{doc_id}", response_model=DocOut)
 def update_doc(
-    user: Annotated[str, Depends(get_current_user)],
+    user: Annotated[User, Depends(get_current_user)],
     doc_id: Annotated[int, Path(ge=1)],
     patch: DocPatch,
     db: Annotated[Session, Depends(get_db)],
 ):
     doc = db.get(Doc, doc_id)
-    if doc is None:
+    if doc is None or doc.owner_id != user.id:
         raise HTTPException(status_code=404, detail="没有这一篇")
     if patch.title is not None:
         doc.title = patch.title
@@ -142,12 +149,12 @@ def update_doc(
 
 @app.delete("/documents/{doc_id}")
 def delete_doc(
-    user: Annotated[str, Depends(get_current_user)],
+    user: Annotated[User, Depends(get_current_user)],
     doc_id: Annotated[int, Path(ge=1)],
     db: Annotated[Session, Depends(get_db)],
 ):
     doc = db.get(Doc, doc_id)
-    if doc is None:
+    if doc is None or doc.owner_id != user.id:
         raise HTTPException(status_code=404, detail="没有这一篇")
     db.delete(doc)
     db.commit()

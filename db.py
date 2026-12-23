@@ -3,7 +3,7 @@
 import os
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import ForeignKey, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 # 本地默认用 SQLite 文件；部署时用环境变量 DATABASE_URL 指向托管数据库。
@@ -25,6 +25,7 @@ class Doc(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str]
     url: Mapped[str]
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
 
 
 class User(Base):

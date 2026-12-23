@@ -36,9 +36,15 @@ app.dependency_overrides[get_db] = override_get_db
 
 @pytest.fixture(autouse=True)
 def fresh_db():
-    """每个测试前重建表，并让所有请求自动带上有效 token。"""
+    """每个测试前重建表，并准备一个真实存在的测试用户。"""
     Base.metadata.drop_all(test_engine)
     Base.metadata.create_all(test_engine)
+
+    # 直接插一行用户（不走 /register，省掉 bcrypt 的耗时）
+    with Session(test_engine) as s:
+        s.add(User(username="testuser", password_hash="x"))
+        s.commit()
+
     client.headers["Authorization"] = f"Bearer {create_access_token('testuser')}"
     yield
 
@@ -271,7 +277,9 @@ def test_problems_broken_json():
 def test_register_success():
     resp = client.post("/register", json={"username": "xiaokuang", "password": "mypass123"})
     assert resp.status_code == 201
-    assert resp.json() == {"id": 1, "username": "xiaokuang"}
+    body = resp.json()
+    assert body["username"] == "xiaokuang"
+    assert isinstance(body["id"], int)
 
 
 def test_register_hides_password_hash():
@@ -385,3 +393,63 @@ def test_register_and_login_do_not_need_token():
         json={"username": "anonuser", "password": "mypass123"},
     )
     assert login.status_code == 200
+
+
+def make_client(username, password="mypass123"):
+    """注册并登录一个新用户，返回带着他 token 的客户端。"""
+    client.post("/register", json={"username": username, "password": password})
+    token = client.post(
+        "/login", json={"username": username, "password": password}
+    ).json()["access_token"]
+    other = TestClient(app)
+    other.headers["Authorization"] = f"Bearer {token}"
+    return other
+
+
+def test_new_user_sees_no_documents():
+    other = make_client("otheruser")
+    assert other.get("/documents").json() == []
+
+
+def test_user_cannot_list_others_documents():
+    client.post("/documents", json={"title": "我的", "url": U1})
+    other = make_client("otheruser")
+    assert other.get("/documents").json() == []
+
+    # 反过来：自己发的文档自己看得见
+    assert len(client.get("/documents").json()) == 1
+
+
+def test_list_only_shows_own_documents():
+    client.post("/documents", json={"title": "我的", "url": U1})
+    other = make_client("otheruser")
+    other.post("/documents", json={"title": "他的", "url": U2})
+
+    mine = client.get("/documents").json()
+    theirs = other.get("/documents").json()
+    assert [d["title"] for d in mine] == ["我的"]
+    assert [d["title"] for d in theirs] == ["他的"]
+
+
+def test_user_cannot_read_others_document():
+    doc_id = client.post("/documents", json={"title": "我的", "url": U1}).json()["id"]
+    other = make_client("otheruser")
+    resp = other.get(f"/documents/{doc_id}")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "没有这一篇"
+
+
+def test_user_cannot_modify_others_document():
+    doc_id = client.post("/documents", json={"title": "我的", "url": U1}).json()["id"]
+    other = make_client("otheruser")
+    resp = other.patch(f"/documents/{doc_id}", json={"title": "被我改了"})
+    assert resp.status_code == 404
+    assert client.get(f"/documents/{doc_id}").json()["title"] == "我的"
+
+
+def test_user_cannot_delete_others_document():
+    doc_id = client.post("/documents", json={"title": "我的", "url": U1}).json()["id"]
+    other = make_client("otheruser")
+    resp = other.delete(f"/documents/{doc_id}")
+    assert resp.status_code == 404
+    assert client.get(f"/documents/{doc_id}").status_code == 200
