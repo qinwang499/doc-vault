@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>doc-vault · 我的书签</title>
+<style>
+  :root {
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --border: #e5e7eb;
+    --danger: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+  }
+  header {
+    text-align: center;
+    padding: 28px 16px 6px;
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 0.5px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  main {
+    max-width: 640px;
+    margin: 18px auto 40px;
+    padding: 0 16px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+  }
+  .hidden { display: none !important; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+  .tab {
+    flex: 1;
+    padding: 9px 0;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #f9fafb;
+    color: var(--muted);
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .tab.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  label { display: block; font-size: 14px; color: #374151; margin-bottom: 12px; }
+  input {
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 15px;
+    outline: none;
+    background: #fff;
+  }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+
+  button[type="submit"], #add-form button {
+    width: 100%;
+    padding: 10px 0;
+    border: 0;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button[type="submit"]:hover, #add-form button:hover { background: var(--accent-dark); }
+
+  .msg { min-height: 20px; margin: 10px 0 0; font-size: 13.5px; color: var(--danger); }
+  .msg.ok { color: #15803d; }
+  .hint { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    font-size: 14px;
+  }
+  .link {
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 13.5px;
+    cursor: pointer;
+    padding: 0;
+  }
+  .link:hover { text-decoration: underline; }
+
+  #add-form { display: flex; gap: 8px; flex-wrap: wrap; }
+  #add-form input { flex: 1 1 160px; margin-top: 0; }
+  #add-form button { flex: 0 0 auto; width: auto; padding: 10px 18px; }
+
+  ul { list-style: none; margin: 18px 0 0; padding: 0; }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 4px;
+    border-bottom: 1px solid #f0f1f5;
+  }
+  li:last-child { border-bottom: 0; }
+  .doc-main { flex: 1; min-width: 0; }
+  .doc-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+    word-break: break-all;
+  }
+  .doc-title:hover { color: var(--accent); }
+  .doc-url {
+    display: block;
+    font-size: 12.5px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .doc-actions { display: flex; gap: 6px; }
+  .doc-actions button {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 12.5px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .doc-actions button:hover { color: var(--text); border-color: #cbd5e1; }
+  .doc-actions .del:hover { color: var(--danger); border-color: #fca5a5; }
+
+  footer {
+    text-align: center;
+    padding: 0 16px 28px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>doc-vault</h1>
+  <p>一个只属于你的书签夹</p>
+</header>
+
+<main>
+  <!-- 登录 / 注册 -->
+  <section id="auth-view" class="card">
+    <div class="tabs">
+      <button type="button" class="tab active" id="tab-login">登录</button>
+      <button type="button" class="tab" id="tab-register">注册</button>
+    </div>
+    <form id="auth-form" autocomplete="on">
+      <label>用户名
+        <input id="username" name="username" autocomplete="username" minlength="3" maxlength="30" required>
+      </label>
+      <label>密码
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="72" required>
+      </label>
+      <button type="submit" id="auth-submit">登录</button>
+      <p class="msg" id="auth-msg"></p>
+    </form>
+    <p class="hint">用户名 3–30 个字，密码 8–72 个字。</p>
+  </section>
+
+  <!-- 登录后 -->
+  <section id="app-view" class="card hidden">
+    <div class="bar">
+      <span>你好，<strong id="who"></strong></span>
+      <button type="button" class="link" id="logout">退出登录</button>
+    </div>
+    <form id="add-form">
+      <input id="title" placeholder="标题（1–100 字）" maxlength="100" required>
+      <input id="url" type="url" placeholder="https://…" required>
+      <button type="submit">存一条</button>
+    </form>
+    <p class="msg" id="app-msg"></p>
+    <ul id="docs"></ul>
+    <p class="hint hidden" id="empty">还没有书签，先在上面存一条吧。</p>
+  </section>
+</main>
+
+<footer>
+  接口文档：<a href="/docs">/docs</a> · 健康检查：<a href="/">/</a>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (sel) => document.querySelector(sel);
+  let token = localStorage.getItem("docvault_token") || "";
+  let username = localStorage.getItem("docvault_user") || "";
+  let authMode = "login"; // "login" | "register"
+
+  // ---------- 工具 ----------
+  async function api(path, options) {
+    options = options || {};
+    const headers = Object.assign({}, options.headers || {});
+    if (token) headers["Authorization"] = "Bearer " + token;
+    if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+
+    const res = await fetch(path, Object.assign({}, options, { headers }));
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* 非 JSON 响应 */ }
+
+    if (!res.ok) {
+      let msg = "";
+      if (data) {
+        if (Array.isArray(data.problems) && data.problems.length) {
+          msg = data.problems.map((p) => p.field + "：" + p.reason).join("；");
+        } else if (typeof data.detail === "string") {
+          msg = data.detail;
+        } else if (Array.isArray(data.detail)) {
+          msg = data.detail.map((d) => d.msg || JSON.stringify(d)).join("；");
+        } else {
+          msg = JSON.stringify(data);
+        }
+      }
+      const err = new Error(msg || "请求失败（" + res.status + "）");
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function setMsg(el, text, ok) {
+    el.textContent = text || "";
+    el.className = "msg" + (ok ? " ok" : "");
+  }
+
+  // ---------- 视图切换 ----------
+  function showAuth() {
+    $("#auth-view").classList.remove("hidden");
+    $("#app-view").classList.add("hidden");
+  }
+
+  function showApp() {
+    $("#auth-view").classList.add("hidden");
+    $("#app-view").classList.remove("hidden");
+    $("#who").textContent = username;
+  }
+
+  // ---------- 登录 / 注册 ----------
+  function setAuthMode(mode) {
+    authMode = mode;
+    $("#tab-login").classList.toggle("active", mode === "login");
+    $("#tab-register").classList.toggle("active", mode === "register");
+    $("#auth-submit").textContent = mode === "login" ? "登录" : "注册";
+    setMsg($("#auth-msg"), "");
+  }
+
+  $("#tab-login").addEventListener("click", () => setAuthMode("login"));
+  $("#tab-register").addEventListener("click", () => setAuthMode("register"));
+
+  $("#auth-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const u = $("#username").value.trim();
+    const p = $("#password").value;
+    const msgEl = $("#auth-msg");
+    setMsg(msgEl, "请稍候…", true);
+    try {
+      if (authMode === "register") {
+        await api("/register", {
+          method: "POST",
+          body: JSON.stringify({ username: u, password: p }),
+        });
+      }
+      const data = await api("/login", {
+        method: "POST",
+        body: JSON.stringify({ username: u, password: p }),
+      });
+      token = data.access_token;
+      username = u;
+      localStorage.setItem("docvault_token", token);
+      localStorage.setItem("docvault_user", username);
+      $("#password").value = "";
+      setMsg(msgEl, "");
+      showApp();
+      await loadDocs();
+    } catch (e) {
+      setMsg(msgEl, e.message);
+    }
+  });
+
+  // ---------- 退出 ----------
+  $("#logout").addEventListener("click", () => {
+    token = "";
+    username = "";
+    localStorage.removeItem("docvault_token");
+    localStorage.removeItem("docvault_user");
+    $("#docs").textContent = "";
+    showAuth();
+  });
+
+  // ---------- 列表 ----------
+  async function loadDocs() {
+    try {
+      const docs = await api("/documents?limit=100");
+      renderDocs(docs);
+      setMsg($("#app-msg"), "");
+    } catch (e) {
+      if (e.status === 401) {
+        token = "";
+        username = "";
+        localStorage.removeItem("docvault_token");
+        localStorage.removeItem("docvault_user");
+        showAuth();
+        setMsg($("#auth-msg"), "登录已过期，请重新登录");
+      } else {
+        setMsg($("#app-msg"), e.message);
+      }
+    }
+  }
+
+  function renderDocs(docs) {
+    const ul = $("#docs");
+    ul.textContent = "";
+    $("#empty").classList.toggle("hidden", docs.length !== 0);
+
+    docs.forEach((doc) => {
+      const li = document.createElement("li");
+
+      const main = document.createElement("div");
+      main.className = "doc-main";
+
+      const a = document.createElement("a");
+      a.className = "doc-title";
+      a.href = doc.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = doc.title;
+
+      const urlSpan = document.createElement("span");
+      urlSpan.className = "doc-url";
+      urlSpan.textContent = doc.url;
+
+      main.appendChild(a);
+      main.appendChild(urlSpan);
+
+      const actions = document.createElement("div");
+      actions.className = "doc-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.textContent = "改名";
+      editBtn.addEventListener("click", async () => {
+        const newTitle = prompt("新的标题（1–100 字）：", doc.title);
+        if (newTitle === null) return;
+        const trimmed = newTitle.trim();
+        if (!trimmed) { setMsg($("#app-msg"), "标题不能为空"); return; }
+        try {
+          await api("/documents/" + doc.id, {
+            method: "PATCH",
+            body: JSON.stringify({ title: trimmed }),
+          });
+          await loadDocs();
+        } catch (e) {
+          setMsg($("#app-msg"), e.message);
+        }
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "del";
+      delBtn.textContent = "删除";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm("确定删除「" + doc.title + "」？")) return;
+        try {
+          await api("/documents/" + doc.id, { method: "DELETE" });
+          await loadDocs();
+        } catch (e) {
+          setMsg($("#app-msg"), e.message);
+        }
+      });
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+
+      li.appendChild(main);
+      li.appendChild(actions);
+      ul.appendChild(li);
+    });
+  }
+
+  // ---------- 新增 ----------
+  $("#add-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const title = $("#title").value.trim();
+    const url = $("#url").value.trim();
+    try {
+      await api("/documents", {
+        method: "POST",
+        body: JSON.stringify({ title, url }),
+      });
+      $("#title").value = "";
+      $("#url").value = "";
+      setMsg($("#app-msg"), "");
+      await loadDocs();
+    } catch (e) {
+      setMsg($("#app-msg"), e.message);
+    }
+  });
+
+  // ---------- 启动 ----------
+  if (token) {
+    showApp();
+    loadDocs();
+  } else {
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>

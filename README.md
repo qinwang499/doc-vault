@@ -3,6 +3,7 @@
 一个带用户系统的文档收藏 API：注册、登录、存链接、查链接，全部走 HTTP 接口。
 
 **线上地址：** https://web-production-97a93d42.up.railway.app
+**网页版（前端）：** https://web-production-97a93d42.up.railway.app/ui/
 **接口文档（Swagger）：** https://web-production-97a93d42.up.railway.app/docs
 
 ---
@@ -12,6 +13,7 @@
 | 功能 | 说明 |
 |---|---|
 | 用户注册 / 登录 | 密码用 bcrypt 哈希存库，登录发 JWT（30 分钟有效） |
+| **网页版** | **`/ui/` 一个单文件前端：登录/注册、列表、新增、改名、删除** |
 | 文档 CRUD | 新增、查单条、查列表、修改、删除，全部需要登录 |
 | **数据归属** | **每篇文档属于创建它的用户；别人的文档既看不到、也改不了、删不掉（返回 404）** |
 | 输入校验 | 标题长度、网址格式、分页范围都有约束；错误信息有中文提示 |
@@ -177,7 +179,7 @@ doc-vault/
 |---|---|
 | token 过期要重登 | 单 token 模式，30 分钟过期；没有 refresh token |
 | 表结构不会自动迁移 | `create_all` 只会建缺失的表；这次给 `documents` 加 `owner_id` 是手工 `ALTER TABLE` 做的，下次该上 Alembic |
-| 没有前端页面 | 只有 `/docs` 的 Swagger 界面和 JSON API |
+| 前端只是最小版 | `/ui/` 只有登录/注册、列表、新增、改名、删除；不能改网址、没有搜索和分页 |
 
 ---
 

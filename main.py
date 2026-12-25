@@ -1,10 +1,12 @@
 """doc-vault 接口"""
 
+from pathlib import Path as FilePath
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,9 @@ from security import (
 )
 
 app = FastAPI(title="doc-vault")
+
+BASE_DIR = FilePath(__file__).resolve().parent
+app.mount("/ui", StaticFiles(directory=BASE_DIR / "static", html=True), name="ui")
 
 FIELD_NAMES = {
     "title": "标题",
@@ -89,6 +94,7 @@ def read_root():
     return {
         "status": "ok",
         "env": "prod" if SECRET_KEY != DEV_SECRET_KEY else "dev",
+        "ui": "/ui/",
     }
 
 

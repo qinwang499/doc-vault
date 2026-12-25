@@ -55,6 +55,13 @@ def test_root_returns_ok():
     assert resp.json()["status"] == "ok"
 
 
+def test_ui_page_is_served():
+    resp = client.get("/ui/")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    assert "doc-vault" in resp.text
+
+
 def test_unknown_path_returns_404():
     resp = client.get("/nonexistent")
     assert resp.status_code == 404
